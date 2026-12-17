@@ -1,56 +1,150 @@
 # Evidence
 
-Real output, pasted, not described. The brief asks for the test run and example requests and
-responses for each endpoint.
+Everything below is copied from a real session, not written by hand. Machine: Windows 11,
+Node v22.23.1, npm 10, PowerShell 7. Date: 17 December 2026.
 
-## Test run
+## Tests
+
+```console
+$ npm test
+```
 
 ```text
-TODO: paste the full output of `npm test` here after it goes green
+# Subtest: DocSearch Lite API end to end
+ok 1 - DocSearch Lite API end to end
+# Subtest: tokenize lowercases and strips punctuation
+ok 2 - tokenize lowercases and strips punctuation
+# Subtest: a chunk holding the query term outranks one that does not
+ok 3 - a chunk holding the query term outranks one that does not
+# Subtest: rare terms score higher than terms present in every chunk
+ok 4 - rare terms score higher than terms present in every chunk
+# Subtest: matching more query terms raises the score
+ok 5 - matching more query terms raises the score
+# Subtest: never returns more than k results
+ok 6 - never returns more than k results
+# Subtest: hits carry the chunk offsets and a usable snippet
+ok 7 - hits carry the chunk offsets and a usable snippet
+# Subtest: covers the document from the first character to the last
+ok 8 - covers the document from the first character to the last
+# Subtest: no chunk exceeds the size limit and offsets slice back to the text
+ok 9 - no chunk exceeds the size limit and offsets slice back to the text
+# Subtest: a short document becomes exactly one chunk
+ok 10 - a short document becomes exactly one chunk
+# Subtest: keeps newlines and mixed languages intact
+ok 11 - keeps newlines and mixed languages intact
+# Subtest: empty text produces no chunks
+ok 12 - empty text produces no chunks
+# Subtest: no character is lost, even when the text has no place to break
+ok 13 - no character is lost, even when the text has no place to break
+# Subtest: an overlap of zero still leaves neighbours overlapping
+ok 14 - an overlap of zero still leaves neighbours overlapping
+# Subtest: documentId turns a file name into a stable id
+ok 15 - documentId turns a file name into a stable id
+# Subtest: re-ingesting a folder replaces the previous documents
+ok 16 - re-ingesting a folder replaces the previous documents
+# Subtest: ingest refuses a path that is not a folder
+ok 17 - ingest refuses a path that is not a folder
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 527.6967
 ```
 
-## POST /ingest
+## Server session
 
-```bash
-curl -s -X POST http://localhost:8080/ingest \
-  -H 'content-type: application/json' \
-  -d '{"path":"./samples"}'
+Started with `npm start` in the repository root, so `INGEST_ROOT` defaults to the project
+folder.
+
+### Health before ingest
+
+```console
+$ curl -s http://localhost:8080/health
+{"status":"ok","documents":0,"chunks":0}
 ```
 
-```json
-TODO: response
+### Ingest the sample folder
+
+```console
+$ curl -s -X POST http://localhost:8080/ingest -H "content-type: application/json" -d '{"path":"./samples"}'
+{"documents":5,"chunks":5}
 ```
 
-## GET /search
+Five short files, each smaller than the 600 character chunk size, so one chunk each.
 
-```bash
-curl -s 'http://localhost:8080/search?q=invoice&k=3'
+### Search, one term that appears in a single document
+
+```console
+$ curl -s "http://localhost:8080/search?q=kontainer&k=3"
+{"query":"kontainer","k":3,"results":[{"docId":"01-sop-pengiriman","fileName":"01-sop-pengiriman.md","snippet":"...iman Barang Setiap pesanan diperiksa dua kali sebelum masuk kontainer. Tim gudang mencetak surat jalan, menempelkan label alamat, lalu menyerahkan paket ke kurir sebelum pukul 15.00. Jika kemasan rusak, foto barangnya dan laporkan ke superv...","score":1.37399,"start":0,"end":279}]}
 ```
 
-```json
-TODO: response
+### Search, English term
+
+```console
+$ curl -s "http://localhost:8080/search?q=invoice&k=3"
+{"query":"invoice","k":3,"results":[{"docId":"03-invoice-policy","fileName":"03-invoice-policy.md","snippet":"# Invoice Policy Invoices are issued on the first business day of the month and are due within 30 days. A late payment receives one reminder after seven days, then a final dunning notice on day 45. Disputed lines must be raised in writing b...","score":1.288235,"start":0,"end":261}]}
 ```
 
-## GET /documents/{id}
+### Search, a term that appears in two documents
 
-```bash
-curl -s http://localhost:8080/documents/<id>
+```console
+$ curl -s "http://localhost:8080/search?q=pengiriman&k=3"
+{"query":"pengiriman","k":3,"results":[{"docId":"02-laporan-bulanan","fileName":"02-laporan-bulanan.txt","snippet":"Laporan Bulanan Penjualan Penjualan naik dua puluh persen dibanding bulan lalu. Retur turun karena kemasan baru lebih kuat. Margin masih tipis di wilayah timur, jadi tim akan meninjau ulang biaya pengiriman minggu depan.","score":0.952214,"start":0,"end":222},{"docId":"01-sop-pengiriman","fileName":"01-sop-pengiriman.md","snippet":"# SOP Pengiriman Barang Setiap pesanan diperiksa dua kali sebelum masuk kontainer. Tim gudang mencetak surat jalan, menempelkan label alamat, lalu menyerahkan paket ke kurir sebelum pukul 15.00. Jika kemasan rusak, foto barangnya dan lapork...","score":0.867698,"start":0,"end":279}]}
 ```
 
-```json
-TODO: response
+The shorter chunk wins, which is BM25 length normalisation doing its job: both files mention
+pengiriman once, and the report leans on that word more than the procedure does.
+
+### Search, two Indonesian terms
+
+```console
+$ curl -s "http://localhost:8080/search?q=penjualan+naik&k=2"
+{"query":"penjualan naik","k":2,"results":[{"docId":"02-laporan-bulanan","fileName":"02-laporan-bulanan.txt","snippet":"Laporan Bulanan Penjualan Penjualan naik dua puluh persen dibanding bulan lalu. Retur turun karena kemasan baru lebih kuat. Margin masih tipis di wilayah timur, jadi tim akan meninjau ulang biaya pengiriman minggu depan.","score":3.609217,"start":0,"end":222}]}
 ```
 
-## GET /health
+### Document lookup
 
-```bash
-curl -s http://localhost:8080/health
-```
-
-```json
-TODO: response
+```console
+$ curl -s http://localhost:8080/documents/03-invoice-policy
+{"id":"03-invoice-policy","fileName":"03-invoice-policy.md","size":261,"text":"# Invoice Policy\n\nInvoices are issued on the first business day of the month and are due within 30 days. A late payment receives one reminder after seven days, then a final dunning notice on day 45. Disputed lines must be raised in writing before the due date.\n"}
 ```
 
 ## Error cases
 
-TODO: empty query, unknown document id, unreadable file, folder that does not exist.
+```console
+$ curl -s -w "`nHTTP %{http_code}`n" "http://localhost:8080/search?q="
+{"error":"q must not be empty"}
+HTTP 400
+
+$ curl -s -w "`nHTTP %{http_code}`n" http://localhost:8080/documents/does-not-exist
+{"error":"document not found","id":"does-not-exist"}
+HTTP 404
+
+$ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d '{"path":"../"}' http://localhost:8080/ingest
+{"error":"path must be inside the ingest root: D:\\jvondev\\takehome\\aether-takehome"}
+HTTP 400
+
+$ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d '{"path":"./samples/nope"}' http://localhost:8080/ingest
+{"error":"not a directory: D:\\jvondev\\takehome\\aether-takehome\\samples\\nope"}
+HTTP 400
+
+$ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d @big.json http://localhost:8080/ingest
+{"error":"request body too large"}
+HTTP 400
+```
+
+`big.json` was a 1.1MB body, just over the 1MB cap in `src/server.ts`.
+
+## Parameter clamp
+
+```console
+$ curl -s "http://localhost:8080/search?q=penjualan&k=999"
+{"query":"penjualan","k":20,"results":[{"docId":"02-laporan-bulanan","fileName":"02-laporan-bulanan.txt","snippet":"Laporan Bulanan Penjualan Penjualan naik dua puluh persen dibanding bulan lalu. Retur turun karena kemasan baru lebih kuat. Margin masih tipis di wilayah timur, jadi tim akan meninjau ulang biaya pengiriman minggu depan.","score":2.101396,"start":0,"end":222}]}
+```
+
+One result returned because only one chunk matches, and `k` came back as 20, the documented
+maximum, instead of 999.
