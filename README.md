@@ -140,6 +140,9 @@ this code.
   and the later file wins the lookup while both contribute chunks.
 - Ranking is lexical. A query for a synonym that never appears in the text finds nothing, and
   a query made only of common words returns many low scores.
+- Files are read as UTF-8. Invalid bytes are not rejected, Node replaces them with U+FFFD, so a
+  binary file named `.txt` is indexed as garbage rather than refused.
+- No lock around ingest. Two ingests at the same time race and the last one to finish wins.
 
 ## What I would do next with more time
 
