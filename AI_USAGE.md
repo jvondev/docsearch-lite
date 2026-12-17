@@ -1,7 +1,7 @@
 # AI usage
 
-The brief allows AI tools and asks for an honest account: what was used, one real correction,
-and which parts were mine.
+The brief allows AI tools and asks for an honest account: what was used, real corrections, and
+which parts were mine.
 
 ## Tools and what they were used for
 
@@ -14,10 +14,10 @@ It ran locally against the repository. The brief itself was never given to the t
 written summary of the requirements, which is why the README states assumptions instead of
 treating the brief as read.
 
-## Two corrections, both real
+## Three corrections, all real
 
-Both were caught by checking the output against something other than the tests, which is the
-point of the two stories.
+Both of the first two were caught by checking the output against something other than the
+tests, which is the point of those stories. The third was caught by reading a response.
 
 **1. Green tests, bad output. The chunker cut sentences in half.**
 
@@ -41,8 +41,19 @@ per-document cap that names the file in a 400, plus a test that asserts a refuse
 the previous index untouched. That one is a better story than the first, because it is a
 requirement the tool quietly skipped rather than a matter of taste.
 
-A third, smaller one: `samples/README.md` sat inside the folder being ingested, so a search for
-`kontainer` returned my own documentation as the second hit. The file moved into the README.
+A smaller one earlier in the build: `samples/README.md` sat inside the folder being ingested, so
+a search for `kontainer` returned my own documentation as the second hit. The file moved into
+the README.
+
+**3. A correct index, an unreadable answer. The snippet started mid-word.**
+
+Searching `kontainer` returned a snippet beginning `...iman Barang`, which is `Pengiriman
+Barang` with six characters cut off the front. The ranking was right, nothing failed, and the
+tests passed because they assert that a snippet is short and non-empty, not that it reads. I
+found it by running the demo queries and reading the JSON out loud. The window started sixty
+characters before the match and stopped 240 after it, with no regard for where a word begins.
+The fix moves both edges to a word boundary and a test pins it, using a fixture whose window
+lands four characters inside a word, which is exactly the failure I had.
 
 ## What was mine
 
@@ -52,7 +63,7 @@ A third, smaller one: `samples/README.md` sat inside the folder being ingested, 
 - BM25 with k1 1.5, b 0.75, and the decision to use no stopword list.
 - The scope cut: in-memory index, no persistence, no incremental ingest, CI as the only stretch.
 - The submission shape: one branch, ordered commits, one pull request, a five-line status note.
-- Reading the code against the brief, running the evidence, and rejecting the two outputs above.
+- Reading the code against the brief, running the evidence, and rejecting the three outputs above.
 
 The code started as agent output. What makes it mine is that I can explain every function and
 change it live, which is the next round.

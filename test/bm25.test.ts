@@ -64,3 +64,26 @@ test('hits carry the chunk offsets and a usable snippet', () => {
   assert.ok(hit.snippet.length <= 300, 'snippet must stay short');
   assert.equal(hit.fileName, chunk.fileName);
 });
+
+test('a truncated snippet starts and ends on a whole word', () => {
+  // The term sits 96 characters in, so the window opens 60 before it, four characters inside a
+  // word: the old code returned the fragment "ran" and cut the tail mid-word as well. A
+  // permission-free way to pin the bug that showed up as "iman Barang" in the sample folder.
+  const padding = 'laporan '.repeat(12);
+  const text = `${padding}kontainer ${'penjualan '.repeat(30)}`;
+  const local = new Bm25Index([makeChunk('c9', 'doc-z', text)]);
+  const hit = local.search('kontainer', 1)[0];
+
+  assert.ok(hit, 'kontainer must be found');
+  assert.ok(hit.snippet.includes('kontainer'), 'the term must stay inside the window');
+  assert.ok(hit.snippet.startsWith('...'), 'a cut at the front must be marked');
+
+  const vocabulary = new Set(tokenize(text));
+  const words = tokenize(hit.snippet);
+
+  assert.ok(vocabulary.has(words[0]), `snippet starts mid-word: "${hit.snippet.slice(0, 20)}"`);
+  assert.ok(
+    vocabulary.has(words[words.length - 1]),
+    `snippet ends mid-word: "${hit.snippet.slice(-20)}"`
+  );
+});

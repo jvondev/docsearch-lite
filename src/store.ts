@@ -19,6 +19,15 @@ export function documentId(fileName: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export interface DocumentStoreOptions {
+  /**
+   * How a file becomes text. Injectable so the unreadable-file branch can be tested with a
+   * reader that throws, instead of a permission fixture that behaves differently on Windows
+   * and Linux. Defaults to reading the file as UTF-8.
+   */
+  readText?: (path: string) => Promise<string>;
+}
+
 /**
  * In-memory store: documents plus their chunks.
  *
@@ -29,6 +38,11 @@ export function documentId(fileName: string): string {
 export class DocumentStore {
   readonly documents = new Map<string, SourceDocument>();
   chunks: Chunk[] = [];
+  private readonly readText: (path: string) => Promise<string>;
+
+  constructor(options: DocumentStoreOptions = {}) {
+    this.readText = options.readText ?? ((path) => readFile(path, 'utf-8'));
+  }
 
   async ingestFolder(folder: string): Promise<IngestResult> {
     const info = await stat(folder).catch(() => null);
@@ -54,7 +68,7 @@ export class DocumentStore {
 
       let text: string;
       try {
-        text = await readFile(fullPath, 'utf-8');
+        text = await this.readText(fullPath);
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code ?? 'unknown error';
         throw new Error(`unreadable file: ${entry} (${code})`);

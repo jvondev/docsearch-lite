@@ -31,7 +31,9 @@ Bash: `PORT=9090 npm start`. Windows PowerShell: `$env:PORT=9090; npm start`.
 npm test
 ```
 
-25 tests, no database, no fixtures on disk beyond a temporary folder that each test removes.
+27 tests, no database, no fixtures on disk beyond a temporary folder that each test removes. The
+unreadable-file branch is covered by injecting a failing reader instead of a permission fixture,
+because a permission bit behaves differently on Windows and Linux.
 
 ## API
 
@@ -93,7 +95,9 @@ language means. No stopwords: BM25's inverse document frequency already demotes 
 appears everywhere, and a hand written list in two languages is a good place to hide bugs.
 
 **Snippets.** One 240 character window around the first matching term, with whitespace
-collapsed. Long enough to judge a hit, short enough for a terminal.
+collapsed. Long enough to judge a hit, short enough for a terminal. Both edges of the window
+move to a word boundary, so a cut snippet never opens on `iman Barang` cut out of
+`Pengiriman Barang` and never stops mid-word either.
 
 **Errors.** 400 for a bad request (empty query, body too large, path outside the ingest root,
 folder missing, a document over 1MB, an unreadable file), 404 for an unknown document, 500 for

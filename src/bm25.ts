@@ -43,8 +43,27 @@ interface Entry {
 }
 
 /**
+ * Move a start position back to the beginning of the word it landed in, so a snippet never
+ * opens on a fragment like "iman Barang" cut out of "Pengiriman Barang".
+ */
+function snapToWordStart(text: string, index: number): number {
+  if (index <= 0) return 0;
+  const space = text.lastIndexOf(' ', index);
+  return space === -1 ? 0 : space + 1;
+}
+
+/** Move an end position to the end of the word it landed in, so a snippet never stops mid-word. */
+function snapToWordEnd(text: string, index: number): number {
+  if (index >= text.length) return text.length;
+  const space = text.indexOf(' ', index);
+  return space === -1 ? text.length : space;
+}
+
+/**
  * Short window around the first query term, so a hit can be judged without reading the
- * whole document. Whitespace is collapsed first so newlines do not waste the budget.
+ * whole document. Whitespace is collapsed first so newlines do not waste the budget. Both
+ * edges of the window move to a word boundary, because a fragment reads like a tokenizer
+ * bug even when the index is correct.
  */
 function makeSnippet(text: string, terms: string[]): string {
   const flat = text.replace(/\s+/g, ' ').trim();
@@ -57,10 +76,12 @@ function makeSnippet(text: string, terms: string[]): string {
     if (at !== -1 && (first === -1 || at < first)) first = at;
   }
 
-  if (first === -1) return `${flat.slice(0, SNIPPET_LENGTH - 3).trimEnd()}...`;
+  if (first === -1) {
+    return `${flat.slice(0, snapToWordEnd(flat, SNIPPET_LENGTH - 3)).trimEnd()}...`;
+  }
 
-  const from = Math.max(0, first - SNIPPET_LEAD);
-  const to = Math.min(flat.length, from + SNIPPET_LENGTH);
+  const from = snapToWordStart(flat, Math.max(0, first - SNIPPET_LEAD));
+  const to = snapToWordEnd(flat, Math.min(flat.length, from + SNIPPET_LENGTH));
   const prefix = from > 0 ? '...' : '';
   const suffix = to < flat.length ? '...' : '';
   return `${prefix}${flat.slice(from, to).trim()}${suffix}`;

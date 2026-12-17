@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DocumentStore, MAX_DOCUMENT_BYTES, documentId } from '../src/store.ts';
 
@@ -50,6 +50,32 @@ test('a document over the size limit is refused by name', async () => {
     const store = new DocumentStore();
     await assert.rejects(() => store.ingestFolder(folder), /document too large: huge\.txt/);
     assert.equal(store.chunks.length, 0, 'a refused ingest must not touch the index');
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('an unreadable file is refused by name and leaves the index alone', async () => {
+  const folder = await tempFolder();
+
+  try {
+    await writeFile(join(folder, 'locked.txt'), 'Invoice is due on Friday.');
+    await writeFile(join(folder, 'fine.txt'), 'Laporan bulanan penjualan.');
+
+    // A permission bit would behave differently on Windows and Linux, so the reader itself
+    // fails here: the same error the filesystem would raise, raised on purpose.
+    const store = new DocumentStore({
+      readText: async (path) => {
+        if (path.endsWith('locked.txt')) {
+          throw Object.assign(new Error('access denied'), { code: 'EACCES' });
+        }
+        return readFile(path, 'utf-8');
+      },
+    });
+
+    await assert.rejects(() => store.ingestFolder(folder), /unreadable file: locked\.txt \(EACCES\)/);
+    assert.equal(store.documents.size, 0, 'a refused ingest must not touch the index');
+    assert.equal(store.chunks.length, 0);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

@@ -24,36 +24,40 @@ ok 5 - matching more query terms raises the score
 ok 6 - never returns more than k results
 # Subtest: hits carry the chunk offsets and a usable snippet
 ok 7 - hits carry the chunk offsets and a usable snippet
+# Subtest: a truncated snippet starts and ends on a whole word
+ok 8 - a truncated snippet starts and ends on a whole word
 # Subtest: covers the document from the first character to the last
-ok 8 - covers the document from the first character to the last
+ok 9 - covers the document from the first character to the last
 # Subtest: no chunk exceeds the size limit and offsets slice back to the text
-ok 9 - no chunk exceeds the size limit and offsets slice back to the text
+ok 10 - no chunk exceeds the size limit and offsets slice back to the text
 # Subtest: a short document becomes exactly one chunk
-ok 10 - a short document becomes exactly one chunk
+ok 11 - a short document becomes exactly one chunk
 # Subtest: keeps newlines and mixed languages intact
-ok 11 - keeps newlines and mixed languages intact
+ok 12 - keeps newlines and mixed languages intact
 # Subtest: empty text produces no chunks
-ok 12 - empty text produces no chunks
+ok 13 - empty text produces no chunks
 # Subtest: no character is lost, even when the text has no place to break
-ok 13 - no character is lost, even when the text has no place to break
+ok 14 - no character is lost, even when the text has no place to break
 # Subtest: an overlap of zero still leaves neighbours overlapping
-ok 14 - an overlap of zero still leaves neighbours overlapping
+ok 15 - an overlap of zero still leaves neighbours overlapping
 # Subtest: documentId turns a file name into a stable id
-ok 15 - documentId turns a file name into a stable id
+ok 16 - documentId turns a file name into a stable id
 # Subtest: re-ingesting a folder replaces the previous documents
-ok 16 - re-ingesting a folder replaces the previous documents
+ok 17 - re-ingesting a folder replaces the previous documents
 # Subtest: ingest refuses a path that is not a folder
-ok 17 - ingest refuses a path that is not a folder
+ok 18 - ingest refuses a path that is not a folder
 # Subtest: a document over the size limit is refused by name
-ok 18 - a document over the size limit is refused by name
-# tests 25
+ok 19 - a document over the size limit is refused by name
+# Subtest: an unreadable file is refused by name and leaves the index alone
+ok 20 - an unreadable file is refused by name and leaves the index alone
+# tests 27
 # suites 0
-# pass 25
+# pass 27
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 458.687
+# duration_ms 689.8263
 ```
 
 ## Server session
@@ -81,21 +85,25 @@ Five short files, each smaller than the 600 character chunk size, so one chunk e
 
 ```console
 $ curl -s "http://localhost:8080/search?q=kontainer&k=3"
-{"query":"kontainer","k":3,"results":[{"docId":"01-sop-pengiriman","fileName":"01-sop-pengiriman.md","snippet":"...iman Barang Setiap pesanan diperiksa dua kali sebelum masuk kontainer. Tim gudang mencetak surat jalan, menempelkan label alamat, lalu menyerahkan paket ke kurir sebelum pukul 15.00. Jika kemasan rusak, foto barangnya dan laporkan ke superv...","score":1.37399,"start":0,"end":279}]}
+{"query":"kontainer","k":3,"results":[{"docId":"01-sop-pengiriman","fileName":"01-sop-pengiriman.md","snippet":"...Pengiriman Barang Setiap pesanan diperiksa dua kali sebelum masuk kontainer. Tim gudang mencetak surat jalan, menempelkan label alamat, lalu menyerahkan paket ke kurir sebelum pukul 15.00. Jika kemasan rusak, foto barangnya dan laporkan ke supervisor...","score":1.37399,"start":0,"end":279}]}
 ```
+
+The snippet opens and closes on whole words: both edges of the window move to a word boundary,
+so the front does not start on a fragment like `iman Barang` cut out of `Pengiriman Barang`. The
+`start` and `end` offsets are untouched by that, they still point at the chunk itself.
 
 ### Search, English term
 
 ```console
 $ curl -s "http://localhost:8080/search?q=invoice&k=3"
-{"query":"invoice","k":3,"results":[{"docId":"03-invoice-policy","fileName":"03-invoice-policy.md","snippet":"# Invoice Policy Invoices are issued on the first business day of the month and are due within 30 days. A late payment receives one reminder after seven days, then a final dunning notice on day 45. Disputed lines must be raised in writing b...","score":1.288235,"start":0,"end":261}]}
+{"query":"invoice","k":3,"results":[{"docId":"03-invoice-policy","fileName":"03-invoice-policy.md","snippet":"# Invoice Policy Invoices are issued on the first business day of the month and are due within 30 days. A late payment receives one reminder after seven days, then a final dunning notice on day 45. Disputed lines must be raised in writing before...","score":1.288235,"start":0,"end":261}]}
 ```
 
 ### Search, a term that appears in two documents
 
 ```console
 $ curl -s "http://localhost:8080/search?q=pengiriman&k=3"
-{"query":"pengiriman","k":3,"results":[{"docId":"02-laporan-bulanan","fileName":"02-laporan-bulanan.txt","snippet":"Laporan Bulanan Penjualan Penjualan naik dua puluh persen dibanding bulan lalu. Retur turun karena kemasan baru lebih kuat. Margin masih tipis di wilayah timur, jadi tim akan meninjau ulang biaya pengiriman minggu depan.","score":0.952214,"start":0,"end":222},{"docId":"01-sop-pengiriman","fileName":"01-sop-pengiriman.md","snippet":"# SOP Pengiriman Barang Setiap pesanan diperiksa dua kali sebelum masuk kontainer. Tim gudang mencetak surat jalan, menempelkan label alamat, lalu menyerahkan paket ke kurir sebelum pukul 15.00. Jika kemasan rusak, foto barangnya dan lapork...","score":0.867698,"start":0,"end":279}]}
+{"query":"pengiriman","k":3,"results":[{"docId":"02-laporan-bulanan","fileName":"02-laporan-bulanan.txt","snippet":"Laporan Bulanan Penjualan Penjualan naik dua puluh persen dibanding bulan lalu. Retur turun karena kemasan baru lebih kuat. Margin masih tipis di wilayah timur, jadi tim akan meninjau ulang biaya pengiriman minggu depan.","score":0.952214,"start":0,"end":222},{"docId":"01-sop-pengiriman","fileName":"01-sop-pengiriman.md","snippet":"# SOP Pengiriman Barang Setiap pesanan diperiksa dua kali sebelum masuk kontainer. Tim gudang mencetak surat jalan, menempelkan label alamat, lalu menyerahkan paket ke kurir sebelum pukul 15.00. Jika kemasan rusak, foto barangnya dan laporkan...","score":0.867698,"start":0,"end":279}]}
 ```
 
 The shorter chunk wins, which is BM25 length normalisation doing its job: both files mention
