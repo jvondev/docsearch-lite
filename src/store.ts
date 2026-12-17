@@ -52,6 +52,9 @@ export class DocumentStore {
       indexed.push(...chunkText(id, entry, text, DEFAULT_CHUNK_OPTIONS));
     }
 
+    // Re-ingest replaces the previous contents: both the document map and the chunks come
+    // from the same folder, so a lookup can never return a document with no chunks.
+    this.documents.clear();
     for (const [id, document] of documents) this.documents.set(id, document);
     this.chunks = indexed;
 

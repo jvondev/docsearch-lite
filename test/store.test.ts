@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { DocumentStore, documentId } from '../src/store.ts';
+
+async function tempFolder(): Promise<string> {
+  return mkdtemp(join(process.cwd(), 'test', 'tmp-'));
+}
+
+test('documentId turns a file name into a stable id', () => {
+  assert.equal(documentId('SOP Pengiriman.md'), 'sop-pengiriman');
+  assert.equal(documentId('invoice policy.txt'), 'invoice-policy');
+});
+
+test('re-ingesting a folder replaces the previous documents', async () => {
+  const first = await tempFolder();
+  const second = await tempFolder();
+
+  try {
+    await writeFile(join(first, 'alpha.txt'), 'Invoice is due on Friday.');
+    await writeFile(join(second, 'beta.txt'), 'Laporan bulanan penjualan.');
+
+    const store = new DocumentStore();
+
+    assert.deepEqual(await store.ingestFolder(first), { documents: 1, chunks: 1 });
+    assert.deepEqual([...store.documents.keys()], ['alpha']);
+
+    assert.deepEqual(await store.ingestFolder(second), { documents: 1, chunks: 1 });
+    assert.deepEqual([...store.documents.keys()], ['beta'], 'the old folder must not leak into the new index');
+    assert.equal(store.documents.has('alpha'), false);
+  } finally {
+    await rm(first, { recursive: true, force: true });
+    await rm(second, { recursive: true, force: true });
+  }
+});
+
+test('ingest refuses a path that is not a folder', async () => {
+  const store = new DocumentStore();
+
+  await assert.rejects(() => store.ingestFolder(join(process.cwd(), 'tests-do-not-exist')));
+});
