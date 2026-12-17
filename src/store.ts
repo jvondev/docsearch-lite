@@ -1,0 +1,60 @@
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
+import { chunkText, DEFAULT_CHUNK_OPTIONS } from './chunk.ts';
+import type { Chunk, IngestResult, SourceDocument } from './types.ts';
+
+const TEXT_EXTENSIONS = new Set(['.txt', '.md']);
+
+/** Stable id from a file name: "SOP Pengiriman.md" becomes "sop-pengiriman". */
+export function documentId(fileName: string): string {
+  return basename(fileName, extname(fileName))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * In-memory store: documents plus their chunks.
+ *
+ * Limits worth naming in the README: re-ingesting a folder replaces the index instead of
+ * merging it, and the index lives in memory, so a restart starts empty. Both are fine for
+ * a take-home and both are honest limitations.
+ */
+export class DocumentStore {
+  readonly documents = new Map<string, SourceDocument>();
+  chunks: Chunk[] = [];
+
+  async ingestFolder(folder: string): Promise<IngestResult> {
+    const info = await stat(folder).catch(() => null);
+    if (!info || !info.isDirectory()) {
+      throw new Error(`not a directory: ${folder}`);
+    }
+
+    const entries = (await readdir(folder)).sort();
+    const indexed: Chunk[] = [];
+    const documents = new Map<string, SourceDocument>();
+
+    for (const entry of entries) {
+      if (!TEXT_EXTENSIONS.has(extname(entry).toLowerCase())) continue;
+
+      const fullPath = join(folder, entry);
+      const text = await readFile(fullPath, 'utf-8');
+      const id = documentId(entry);
+      if (!id) continue;
+
+      const document: SourceDocument = {
+        id,
+        fileName: entry,
+        text,
+        size: Buffer.byteLength(text, 'utf-8'),
+      };
+      documents.set(id, document);
+      indexed.push(...chunkText(id, entry, text, DEFAULT_CHUNK_OPTIONS));
+    }
+
+    for (const [id, document] of documents) this.documents.set(id, document);
+    this.chunks = indexed;
+
+    return { documents: documents.size, chunks: indexed.length };
+  }
+}

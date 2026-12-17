@@ -1,0 +1,14 @@
+{
+  "name": "docsearch-lite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DocSearch Lite: offline document search API (Aether AI take-home).",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test \"test/*.test.ts\""
+  }
+}
