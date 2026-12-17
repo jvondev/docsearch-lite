@@ -49,3 +49,31 @@ test('keeps newlines and mixed languages intact', () => {
   assert.equal(chunks.length, 1);
   assert.equal(text.slice(chunks[0].start, chunks[0].end), text);
 });
+
+test('empty text produces no chunks', () => {
+  assert.deepEqual(chunkText('doc-5', 'doc-5.txt', '', options), []);
+});
+
+test('no character is lost, even when the text has no place to break', () => {
+  const text = 'x'.repeat(1000);
+  const chunks = chunkText('doc-6', 'doc-6.txt', text, { size: 120, overlap: 20 });
+
+  assert.ok(chunks.length > 1);
+
+  const covered = new Set<number>();
+  for (const chunk of chunks) {
+    assert.ok(chunk.text.length <= 120, `chunk length ${chunk.text.length} exceeds 120`);
+    for (let i = chunk.start; i < chunk.end; i += 1) covered.add(i);
+  }
+  assert.equal(covered.size, text.length, 'every character must appear in at least one chunk');
+});
+
+test('an overlap of zero still leaves neighbours overlapping', () => {
+  const text = 'One sentence here. Another sentence there. A third one follows. '.repeat(12);
+  const chunks = chunkText('doc-7', 'doc-7.txt', text, { size: 100, overlap: 0 });
+
+  assert.ok(chunks.length > 1);
+  for (let i = 1; i < chunks.length; i += 1) {
+    assert.ok(chunks[i].start < chunks[i - 1].end, 'the contract requires shared text');
+  }
+});
