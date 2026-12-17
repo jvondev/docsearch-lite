@@ -31,7 +31,7 @@ Bash: `PORT=9090 npm start`. Windows PowerShell: `$env:PORT=9090; npm start`.
 npm test
 ```
 
-24 tests, no database, no fixtures on disk beyond a temporary folder that each test removes.
+25 tests, no database, no fixtures on disk beyond a temporary folder that each test removes.
 
 ## API
 
@@ -96,9 +96,10 @@ appears everywhere, and a hand written list in two languages is a good place to 
 collapsed. Long enough to judge a hit, short enough for a terminal.
 
 **Errors.** 400 for a bad request (empty query, body too large, path outside the ingest root,
-folder missing), 404 for an unknown document, 500 for the rest. Ingest resolves the path and
-refuses anything outside `INGEST_ROOT`, so a caller cannot ask the service to read `../` or a
-home directory.
+folder missing, a document over 1MB, an unreadable file), 404 for an unknown document, 500 for
+the rest. Ingest resolves the path and refuses anything outside `INGEST_ROOT`, so a caller
+cannot ask the service to read `../` or a home directory. Ingest builds the new index in local
+variables and swaps it in at the end, so a failed ingest leaves the previous index untouched.
 
 **Layout.** `src/server.ts` owns HTTP, `src/store.ts` owns reading a folder, `src/chunk.ts`
 owns splitting, `src/bm25.ts` owns ranking. `types.ts` holds the shared shapes. Each file is
@@ -133,8 +134,8 @@ this code.
 - No authentication. It listens on localhost and is meant for a trusted machine.
 - Symlinks inside the ingest root are followed, so a link could point outside the folder that
   the path check approved.
-- A single document has no size limit of its own, only the 1MB request body cap; a very large
-  file is read into memory.
+- A single document is capped at 1MB (`MAX_DOCUMENT_BYTES`). A larger file fails the whole
+  ingest with a 400 that names the file, rather than being skipped silently.
 - Two files whose names normalise to the same id (`a b.txt`, `a-b.txt`) share one document id,
   and the later file wins the lookup while both contribute chunks.
 - Ranking is lexical. A query for a synonym that never appears in the text finds nothing, and

@@ -118,7 +118,7 @@ export function createAppServer(store = new DocumentStore()) {
       sendJson(res, 404, { error: 'not found', path });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unexpected error';
-      const status = /not a directory|ENOENT|body|JSON|ingest root/i.test(message) ? 400 : 500;
+      const status = /not a directory|ENOENT|body|JSON|ingest root|too large|unreadable/i.test(message) ? 400 : 500;
       sendJson(res, status, { error: message });
     }
   });

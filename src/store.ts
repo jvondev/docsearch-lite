@@ -5,6 +5,12 @@ import type { Chunk, IngestResult, SourceDocument } from './types.ts';
 
 const TEXT_EXTENSIONS = new Set(['.txt', '.md']);
 
+/**
+ * One document, not the whole folder. Above this the service refuses the ingest and says
+ * which file is too big, instead of filling memory with a file nobody meant to index.
+ */
+export const MAX_DOCUMENT_BYTES = 1024 * 1024;
+
 /** Stable id from a file name: "SOP Pengiriman.md" becomes "sop-pengiriman". */
 export function documentId(fileName: string): string {
   return basename(fileName, extname(fileName))
@@ -38,7 +44,22 @@ export class DocumentStore {
       if (!TEXT_EXTENSIONS.has(extname(entry).toLowerCase())) continue;
 
       const fullPath = join(folder, entry);
-      const text = await readFile(fullPath, 'utf-8');
+      const fileInfo = await stat(fullPath);
+      if (!fileInfo.isFile()) continue;
+      if (fileInfo.size > MAX_DOCUMENT_BYTES) {
+        throw new Error(
+          `document too large: ${entry} is ${fileInfo.size} bytes, the limit is ${MAX_DOCUMENT_BYTES}`
+        );
+      }
+
+      let text: string;
+      try {
+        text = await readFile(fullPath, 'utf-8');
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code ?? 'unknown error';
+        throw new Error(`unreadable file: ${entry} (${code})`);
+      }
+
       const id = documentId(entry);
       if (!id) continue;
 

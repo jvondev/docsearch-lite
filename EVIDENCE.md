@@ -44,14 +44,16 @@ ok 15 - documentId turns a file name into a stable id
 ok 16 - re-ingesting a folder replaces the previous documents
 # Subtest: ingest refuses a path that is not a folder
 ok 17 - ingest refuses a path that is not a folder
-# tests 24
+# Subtest: a document over the size limit is refused by name
+ok 18 - a document over the size limit is refused by name
+# tests 25
 # suites 0
-# pass 24
+# pass 25
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 527.6967
+# duration_ms 458.687
 ```
 
 ## Server session
@@ -135,9 +137,17 @@ HTTP 400
 $ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d @big.json http://localhost:8080/ingest
 {"error":"request body too large"}
 HTTP 400
+
+$ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d '{"path":"./test/tmp-big"}' http://localhost:8080/ingest
+{"error":"document too large: huge.txt is 1100000 bytes, the limit is 1048576"}
+HTTP 400
+
+$ curl -s http://localhost:8080/health
+{"status":"ok","documents":5,"chunks":5}
 ```
 
-`big.json` was a 1.1MB body, just over the 1MB cap in `src/server.ts`.
+`big.json` was a 1.1MB body, just over the 1MB cap in `src/server.ts`. The last two calls show
+that a refused folder leaves the previous index alone: five documents before, five after.
 
 ## Parameter clamp
 

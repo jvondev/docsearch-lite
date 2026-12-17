@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DocumentStore, documentId } from '../src/store.ts';
+import { DocumentStore, MAX_DOCUMENT_BYTES, documentId } from '../src/store.ts';
 
 async function tempFolder(): Promise<string> {
   return mkdtemp(join(process.cwd(), 'test', 'tmp-'));
@@ -39,4 +39,18 @@ test('ingest refuses a path that is not a folder', async () => {
   const store = new DocumentStore();
 
   await assert.rejects(() => store.ingestFolder(join(process.cwd(), 'tests-do-not-exist')));
+});
+
+test('a document over the size limit is refused by name', async () => {
+  const folder = await tempFolder();
+
+  try {
+    await writeFile(join(folder, 'huge.txt'), 'a'.repeat(MAX_DOCUMENT_BYTES + 1));
+
+    const store = new DocumentStore();
+    await assert.rejects(() => store.ingestFolder(folder), /document too large: huge\.txt/);
+    assert.equal(store.chunks.length, 0, 'a refused ingest must not touch the index');
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
