@@ -42,6 +42,12 @@ test('rare terms score higher than terms present in every chunk', () => {
   assert.ok((common?.score ?? 0) < rare.score, 'IDF must make the rare term stronger');
 });
 
+test('matching more query terms raises the score', () => {
+  const ranked = index.search('invoice friday', 5);
+
+  assert.equal(ranked[0].docId, 'doc-a', 'the chunk with both terms must win');
+});
+
 test('never returns more than k results', () => {
   assert.ok(index.search('umum', 1).length <= 1);
   assert.ok(index.search('umum', 2).length <= 2);
