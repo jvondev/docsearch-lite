@@ -1,0 +1,3 @@
+Ringkasan Rapat Mingguan
+
+Tim sepakat menunda fitur ekspor sampai backlog berkurang. Deadline migrasi database tetap Jumat. Eskalasi akan dikirim jika vendor belum membalas. Next step: review the draft spec together on Monday.
