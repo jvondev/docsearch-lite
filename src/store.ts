@@ -5,12 +5,27 @@ import type { Chunk, IngestResult, SourceDocument } from './types.ts';
 
 const TEXT_EXTENSIONS = new Set(['.txt', '.md']);
 
+/**
+ * One document, not the whole folder. Above this the service refuses the ingest and says
+ * which file is too big, instead of filling memory with a file nobody meant to index.
+ */
+export const MAX_DOCUMENT_BYTES = 1024 * 1024;
+
 /** Stable id from a file name: "SOP Pengiriman.md" becomes "sop-pengiriman". */
 export function documentId(fileName: string): string {
   return basename(fileName, extname(fileName))
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+export interface DocumentStoreOptions {
+  /**
+   * How a file becomes text. Injectable so the unreadable-file branch can be tested with a
+   * reader that throws, instead of a permission fixture that behaves differently on Windows
+   * and Linux. Defaults to reading the file as UTF-8.
+   */
+  readText?: (path: string) => Promise<string>;
 }
 
 /**
@@ -23,6 +38,11 @@ export function documentId(fileName: string): string {
 export class DocumentStore {
   readonly documents = new Map<string, SourceDocument>();
   chunks: Chunk[] = [];
+  private readonly readText: (path: string) => Promise<string>;
+
+  constructor(options: DocumentStoreOptions = {}) {
+    this.readText = options.readText ?? ((path) => readFile(path, 'utf-8'));
+  }
 
   async ingestFolder(folder: string): Promise<IngestResult> {
     const info = await stat(folder).catch(() => null);
@@ -38,7 +58,22 @@ export class DocumentStore {
       if (!TEXT_EXTENSIONS.has(extname(entry).toLowerCase())) continue;
 
       const fullPath = join(folder, entry);
-      const text = await readFile(fullPath, 'utf-8');
+      const fileInfo = await stat(fullPath);
+      if (!fileInfo.isFile()) continue;
+      if (fileInfo.size > MAX_DOCUMENT_BYTES) {
+        throw new Error(
+          `document too large: ${entry} is ${fileInfo.size} bytes, the limit is ${MAX_DOCUMENT_BYTES}`
+        );
+      }
+
+      let text: string;
+      try {
+        text = await this.readText(fullPath);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code ?? 'unknown error';
+        throw new Error(`unreadable file: ${entry} (${code})`);
+      }
+
       const id = documentId(entry);
       if (!id) continue;
 
@@ -52,6 +87,9 @@ export class DocumentStore {
       indexed.push(...chunkText(id, entry, text, DEFAULT_CHUNK_OPTIONS));
     }
 
+    // Re-ingest replaces the previous contents: both the document map and the chunks come
+    // from the same folder, so a lookup can never return a document with no chunks.
+    this.documents.clear();
     for (const [id, document] of documents) this.documents.set(id, document);
     this.chunks = indexed;
 

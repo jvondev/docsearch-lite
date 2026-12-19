@@ -15,9 +15,18 @@ const MAX_K = 20;
  */
 const INGEST_ROOT = resolve(process.env.INGEST_ROOT ?? process.cwd());
 
+function isInsideRoot(root: string, target: string): boolean {
+  const compare = (value: string) => (process.platform === 'win32' ? value.toLowerCase() : value);
+  const base = compare(root);
+  const candidate = compare(target);
+  return candidate === base || candidate.startsWith(base + sep);
+}
+
 function resolveIngestPath(folder: string): string {
-  const resolved = resolve(folder);
-  if (resolved !== INGEST_ROOT && !resolved.startsWith(INGEST_ROOT + sep)) {
+  // Relative paths are resolved against INGEST_ROOT, not the process working directory,
+  // so setting INGEST_ROOT to another folder keeps SAMPLES_DIR=./samples meaningful.
+  const resolved = resolve(INGEST_ROOT, folder);
+  if (!isInsideRoot(INGEST_ROOT, resolved)) {
     throw new Error(`path must be inside the ingest root: ${INGEST_ROOT}`);
   }
   return resolved;
@@ -40,7 +49,12 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   }
 
   if (total === 0) return {};
-  const parsed: unknown = JSON.parse(Buffer.concat(parts).toString('utf-8'));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.concat(parts).toString('utf-8'));
+  } catch {
+    throw new Error('invalid JSON body');
+  }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('request body must be a JSON object');
   }
@@ -100,7 +114,13 @@ export function createAppServer(store = new DocumentStore()) {
       }
 
       if (req.method === 'GET' && path.startsWith('/documents/')) {
-        const id = decodeURIComponent(path.slice('/documents/'.length));
+        let id: string;
+        try {
+          id = decodeURIComponent(path.slice('/documents/'.length));
+        } catch {
+          sendJson(res, 400, { error: 'invalid document id encoding' });
+          return;
+        }
         const document = store.documents.get(id);
         if (!document) {
           sendJson(res, 404, { error: 'document not found', id });
@@ -118,7 +138,7 @@ export function createAppServer(store = new DocumentStore()) {
       sendJson(res, 404, { error: 'not found', path });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unexpected error';
-      const status = /not a directory|ENOENT|body|JSON|ingest root/i.test(message) ? 400 : 500;
+      const status = /not a directory|ENOENT|body|JSON|ingest root|too large|unreadable/i.test(message) ? 400 : 500;
       sendJson(res, status, { error: message });
     }
   });

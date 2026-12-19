@@ -74,6 +74,27 @@ test('DocSearch Lite API end to end', async (t) => {
     assert.ok(hit.end > hit.start);
   });
 
+  await t.test('search works for English and Indonesian queries', async () => {
+    const english = await fetch(`${context.base}/search?q=${encodeURIComponent('INVOICE!')}&k=5`);
+    const englishBody = await english.json();
+    assert.equal(english.status, 200);
+    assert.equal(englishBody.results[0].docId, 'alpha', 'English query with punctuation must find alpha');
+
+    const indonesian = await fetch(
+      `${context.base}/search?q=${encodeURIComponent('penjualan naik')}&k=5`
+    );
+    const indonesianBody = await indonesian.json();
+    assert.equal(indonesian.status, 200);
+    assert.equal(indonesianBody.results[0].docId, 'beta', 'Indonesian query must find beta');
+
+    const both = await fetch(
+      `${context.base}/search?q=${encodeURIComponent('invoice penjualan')}&k=5`
+    );
+    const bothBody = await both.json();
+    const ids = bothBody.results.map((hit: { docId: string }) => hit.docId).sort();
+    assert.deepEqual(ids, ['alpha', 'beta'], 'a query mixing both languages must return both documents');
+  });
+
   await t.test('search rejects an empty query', async () => {
     const response = await fetch(`${context.base}/search?q=`);
     const body = await response.json();
@@ -102,6 +123,26 @@ test('DocSearch Lite API end to end', async (t) => {
     });
 
     assert.equal(response.status, 400);
+  });
+
+  await t.test('ingest rejects malformed JSON with 400', async () => {
+    const response = await fetch(`${context.base}/ingest`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{bad',
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.ok(body.error);
+  });
+
+  await t.test('document lookup rejects malformed percent-encoding with 400', async () => {
+    const response = await fetch(`${context.base}/documents/%E0%A4%A`);
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.ok(body.error);
   });
 
   await t.test('ingest refuses a path outside the ingest root', async () => {

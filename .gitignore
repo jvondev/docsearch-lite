@@ -4,6 +4,7 @@ node_modules/
 data/
 .DS_Store
 Thumbs.db
+test/tmp-*/
 
 take-home-spec*
 *.pdf

@@ -42,6 +42,12 @@ test('rare terms score higher than terms present in every chunk', () => {
   assert.ok((common?.score ?? 0) < rare.score, 'IDF must make the rare term stronger');
 });
 
+test('matching more query terms raises the score', () => {
+  const ranked = index.search('invoice friday', 5);
+
+  assert.equal(ranked[0].docId, 'doc-a', 'the chunk with both terms must win');
+});
+
 test('never returns more than k results', () => {
   assert.ok(index.search('umum', 1).length <= 1);
   assert.ok(index.search('umum', 2).length <= 2);
@@ -57,4 +63,52 @@ test('hits carry the chunk offsets and a usable snippet', () => {
   assert.ok(hit.snippet.length > 0, 'snippet must not be empty');
   assert.ok(hit.snippet.length <= 300, 'snippet must stay short');
   assert.equal(hit.fileName, chunk.fileName);
+});
+
+test('tokenize handles Indonesian reduplication and mixed case punctuation', () => {
+  assert.deepEqual(tokenize('Kata-kata, INV-2026!'), ['kata', 'kata', 'inv', '2026']);
+});
+
+test('ranks Indonesian, English and mixed-language queries against the right chunks', () => {
+  const bilingual = new Bm25Index([
+    makeChunk('b1', 'sop-id', 'Setiap pesanan diperiksa sebelum masuk kontainer.'),
+    makeChunk('b2', 'policy-en', 'A late payment receives a final dunning notice.'),
+    makeChunk(
+      'b3',
+      'rapat-mixed',
+      'Eskalasi dikirim jika vendor belum membalas. Next step: review the draft spec on Monday.'
+    ),
+  ]);
+
+  assert.equal(bilingual.search('KONTAINER!', 3)[0].docId, 'sop-id', 'Indonesian query');
+  assert.equal(bilingual.search('dunning', 3)[0].docId, 'policy-en', 'English query');
+  assert.equal(bilingual.search('eskalasi', 3)[0].docId, 'rapat-mixed', 'mixed doc via Indonesian');
+  assert.equal(bilingual.search('monday', 3)[0].docId, 'rapat-mixed', 'mixed doc via English');
+
+  const mixed = bilingual.search('eskalasi monday', 3);
+  assert.equal(mixed.length, 1, 'only the mixed chunk carries both terms');
+  assert.ok(mixed[0].score > bilingual.search('eskalasi', 3)[0].score, 'both terms must raise the score');
+});
+
+test('a truncated snippet starts and ends on a whole word', () => {
+  // The term sits 96 characters in, so the window opens 60 before it, four characters inside a
+  // word: the old code returned the fragment "ran" and cut the tail mid-word as well. A
+  // permission-free way to pin the bug that showed up as "iman Barang" in the sample folder.
+  const padding = 'laporan '.repeat(12);
+  const text = `${padding}kontainer ${'penjualan '.repeat(30)}`;
+  const local = new Bm25Index([makeChunk('c9', 'doc-z', text)]);
+  const hit = local.search('kontainer', 1)[0];
+
+  assert.ok(hit, 'kontainer must be found');
+  assert.ok(hit.snippet.includes('kontainer'), 'the term must stay inside the window');
+  assert.ok(hit.snippet.startsWith('...'), 'a cut at the front must be marked');
+
+  const vocabulary = new Set(tokenize(text));
+  const words = tokenize(hit.snippet);
+
+  assert.ok(vocabulary.has(words[0]), `snippet starts mid-word: "${hit.snippet.slice(0, 20)}"`);
+  assert.ok(
+    vocabulary.has(words[words.length - 1]),
+    `snippet ends mid-word: "${hit.snippet.slice(-20)}"`
+  );
 });
