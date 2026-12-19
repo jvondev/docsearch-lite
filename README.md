@@ -79,6 +79,23 @@ model download, no GPU and no vector store, which is what "offline at runtime" m
 small corpus with exact words is also easier to explain and to debug than a similarity score
 nobody can inspect.
 
+**How BM25 scores a chunk.** Each chunk is tokenised and becomes `tf(t)`, the count of each
+term in that chunk, and `|d|`, its token length. Across the corpus `N` is the number of chunks,
+`df(t)` is the number of chunks containing term `t`, and `avgdl` is the average chunk length.
+For a query, each unique term `t` found in the chunk contributes:
+
+```text
+idf(t)   = ln(1 + (N - df(t) + 0.5) / (df(t) + 0.5))
+score(d) = Σ idf(t) * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * |d| / avgdl))
+```
+
+with `k1 = 1.5` and `b = 0.75` in `src/bm25.ts`. The `+1` inside the log keeps the IDF
+positive even for a term that appears in every chunk, so a common word still scores but much
+lower than a rare one. `k1` caps how much repeated mentions can add, and `b` controls how
+strongly a long chunk is penalised against `avgdl`. Scores are summed over the query terms,
+a word repeated in the query counts once, chunks with score zero are not returned, and ties
+are ordered by document id then chunk offset so results are stable.
+
 **Chunking: 600 characters, 80 overlap.** A chunk is the unit of both ranking and display, so
 it should be about one screen of text. The cut moves back to the nearest paragraph, then
 sentence, then word boundary, so a chunk does not end mid-thought; it only cuts mid-word when
@@ -93,6 +110,10 @@ anything that is not a letter or a digit. That handles `Invoice,`, `INV-2026` an
 without a rule for each; Indonesian reduplication becomes two tokens, which is what the
 language means. No stopwords: BM25's inverse document frequency already demotes a word that
 appears everywhere, and a hand written list in two languages is a good place to hide bugs.
+Bilingual here means both languages are indexed, tokenised and ranked with the same rules,
+including mixed documents (see `EVIDENCE.md` for Indonesian, English and mixed queries). It is
+lexical search, not translation: `shipment` will not match a document that only says
+`pengiriman`, and there is no Indonesian stemmer, so `kirim` does not match `pengiriman`.
 
 **Snippets.** A window of roughly 240 characters around the first matching term, with whitespace
 collapsed. Long enough to judge a hit, short enough for a terminal. Both edges of the window
@@ -132,6 +153,9 @@ this code.
   cut inside a surrogate pair.
 - **Re-ingest replaces everything.** The folder you pass becomes the whole index. There is no
   way to add or remove one document yet, on purpose: partial state is where bugs live.
+- **Folder ingest, not uploads.** The brief allows a folder path or uploaded files; I chose the
+  folder path because it is one JSON request and needs no multipart parser. `.txt` and `.md`
+  files are treated as UTF-8 text.
 
 ## Known limitations
 
