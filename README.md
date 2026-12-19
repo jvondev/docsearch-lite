@@ -21,7 +21,7 @@ environment variables, see `.env.example`:
 | --- | --- |
 | `PORT` | Port to listen on, default 8080 |
 | `SAMPLES_DIR` | Folder used by `POST /ingest` when the body has no `path` |
-| `INGEST_ROOT` | Ingest may only read inside this folder, default the working directory |
+| `INGEST_ROOT` | Ingest may only read inside this folder, default the working directory. Relative paths in `SAMPLES_DIR` and the `/ingest` body resolve against it |
 
 Bash: `PORT=9090 npm start`. Windows PowerShell: `$env:PORT=9090; npm start`.
 
@@ -31,7 +31,7 @@ Bash: `PORT=9090 npm start`. Windows PowerShell: `$env:PORT=9090; npm start`.
 npm test
 ```
 
-27 tests, no database, no fixtures on disk beyond a temporary folder that each test removes. The
+30 tests, no database, no fixtures on disk beyond a temporary folder that each test removes. The
 unreadable-file branch is covered by injecting a failing reader instead of a permission fixture,
 because a permission bit behaves differently on Windows and Linux.
 
@@ -94,7 +94,7 @@ without a rule for each; Indonesian reduplication becomes two tokens, which is w
 language means. No stopwords: BM25's inverse document frequency already demotes a word that
 appears everywhere, and a hand written list in two languages is a good place to hide bugs.
 
-**Snippets.** One 240 character window around the first matching term, with whitespace
+**Snippets.** A window of roughly 240 characters around the first matching term, with whitespace
 collapsed. Long enough to judge a hit, short enough for a terminal. Both edges of the window
 move to a word boundary, so a cut snippet never opens on `iman Barang` cut out of
 `Pengiriman Barang` and never stops mid-word either.

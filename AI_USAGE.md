@@ -7,14 +7,17 @@ which parts were mine.
 
 | Tool | Used for |
 | --- | --- |
-| OpenCode, a coding agent CLI, running the DeepSeek V4.1 Flash model | Repository scaffold (`server.ts`, `store.ts`, `types.ts`, CI), the test contract in `test/`, the implementation of `src/chunk.ts` and `src/bm25.ts`, first drafts of this file and the README |
+| OpenCode, a coding agent CLI, running the DeepSeek V4.1 Flash model | Repository scaffold (`server.ts`, `store.ts`, `types.ts`, CI), the test contract in `test/`, the implementation of `src/chunk.ts` and `src/bm25.ts`, first drafts of this file and the README, and a pre-submission review pass that found and fixed the four issues in correction 4 |
 | Nothing else | No other assistant, no generated assets, no copied snippets |
 
 It ran locally against the repository. The brief itself was never given to the tool, only my
 written summary of the requirements, which is why the README states assumptions instead of
 treating the brief as read.
 
-## Three corrections, all real
+## Corrections, all real
+
+The first three were made while building. The fourth came from a pre-submission audit
+that read the code against its own promises and reproduced each failure before fixing it.
 
 Both of the first two were caught by checking the output against something other than the
 tests, which is the point of those stories. The third was caught by reading a response.
@@ -54,6 +57,18 @@ found it by running the demo queries and reading the JSON out loud. The window s
 characters before the match and stopped 240 after it, with no regard for where a word begins.
 The fix moves both edges to a word boundary and a test pins it, using a fixture whose window
 lands four characters inside a word, which is exactly the failure I had.
+
+**4. Before submitting: promises the edge cases did not keep.**
+
+A review pass tried to break the code rather than confirm it. Four things fell out:
+a whitespace run at a chunk edge let the overlap-skip loop reach `previous.end`, so two
+chunks touched without sharing a character; `.env.example` documented only two of the
+three variables in the README; relative ingest paths resolved against the process working
+directory instead of `INGEST_ROOT`, so setting the root broke `./samples`; and a malformed
+percent-escape in `/documents/%E0%A4%A` returned 500 instead of 400. Malformed JSON was
+already mapped to 400, but only because the parser message happened to contain the word
+`JSON`, so that parse is wrapped explicitly now too. Each fix has a test, and the whitespace
+overlap test fails on the old code.
 
 ## What was mine
 

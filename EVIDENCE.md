@@ -1,7 +1,9 @@
 # Evidence
 
 Everything below is copied from a real session, not written by hand. Machine: Windows 11,
-Node v22.23.1, npm 10, PowerShell 7. Date: 17 December 2026.
+Node v22.23.1, npm 10.9.8, PowerShell 7 with `curl.exe`. Date: 19 December 2026. The two
+error messages that echo the server's ingest root show `<repo>` in place of the local
+checkout path.
 
 ## Tests
 
@@ -11,6 +13,24 @@ $ npm test
 
 ```text
 # Subtest: DocSearch Lite API end to end
+    # Subtest: health starts empty
+    ok 1 - health starts empty
+    # Subtest: ingest indexes the folder
+    ok 2 - ingest indexes the folder
+    # Subtest: search finds the right document
+    ok 3 - search finds the right document
+    # Subtest: search rejects an empty query
+    ok 4 - search rejects an empty query
+    # Subtest: document lookup returns text, unknown id returns 404
+    ok 5 - document lookup returns text, unknown id returns 404
+    # Subtest: ingest rejects a folder that does not exist
+    ok 6 - ingest rejects a folder that does not exist
+    # Subtest: ingest rejects malformed JSON with 400
+    ok 7 - ingest rejects malformed JSON with 400
+    # Subtest: document lookup rejects malformed percent-encoding with 400
+    ok 8 - document lookup rejects malformed percent-encoding with 400
+    # Subtest: ingest refuses a path outside the ingest root
+    ok 9 - ingest refuses a path outside the ingest root
 ok 1 - DocSearch Lite API end to end
 # Subtest: tokenize lowercases and strips punctuation
 ok 2 - tokenize lowercases and strips punctuation
@@ -38,26 +58,28 @@ ok 12 - keeps newlines and mixed languages intact
 ok 13 - empty text produces no chunks
 # Subtest: no character is lost, even when the text has no place to break
 ok 14 - no character is lost, even when the text has no place to break
+# Subtest: a whitespace run at a chunk edge does not drop the overlap
+ok 15 - a whitespace run at a chunk edge does not drop the overlap
 # Subtest: an overlap of zero still leaves neighbours overlapping
-ok 15 - an overlap of zero still leaves neighbours overlapping
+ok 16 - an overlap of zero still leaves neighbours overlapping
 # Subtest: documentId turns a file name into a stable id
-ok 16 - documentId turns a file name into a stable id
+ok 17 - documentId turns a file name into a stable id
 # Subtest: re-ingesting a folder replaces the previous documents
-ok 17 - re-ingesting a folder replaces the previous documents
+ok 18 - re-ingesting a folder replaces the previous documents
 # Subtest: ingest refuses a path that is not a folder
-ok 18 - ingest refuses a path that is not a folder
+ok 19 - ingest refuses a path that is not a folder
 # Subtest: a document over the size limit is refused by name
-ok 19 - a document over the size limit is refused by name
+ok 20 - a document over the size limit is refused by name
 # Subtest: an unreadable file is refused by name and leaves the index alone
-ok 20 - an unreadable file is refused by name and leaves the index alone
-# tests 27
+ok 21 - an unreadable file is refused by name and leaves the index alone
+# tests 30
 # suites 0
-# pass 27
+# pass 30
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 689.8263
+# duration_ms 613.5258
 ```
 
 ## Server session
@@ -130,16 +152,24 @@ $ curl -s -w "`nHTTP %{http_code}`n" "http://localhost:8080/search?q="
 {"error":"q must not be empty"}
 HTTP 400
 
+$ curl -s -w "`nHTTP %{http_code}`n" "http://localhost:8080/documents/%E0%A4%A"
+{"error":"invalid document id encoding"}
+HTTP 400
+
+$ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d '{bad' http://localhost:8080/ingest
+{"error":"invalid JSON body"}
+HTTP 400
+
 $ curl -s -w "`nHTTP %{http_code}`n" http://localhost:8080/documents/does-not-exist
 {"error":"document not found","id":"does-not-exist"}
 HTTP 404
 
 $ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d '{"path":"../"}' http://localhost:8080/ingest
-{"error":"path must be inside the ingest root: D:\\jvondev\\takehome\\aether-takehome"}
+{"error":"path must be inside the ingest root: <repo>"}
 HTTP 400
 
 $ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d '{"path":"./samples/nope"}' http://localhost:8080/ingest
-{"error":"not a directory: D:\\jvondev\\takehome\\aether-takehome\\samples\\nope"}
+{"error":"not a directory: <repo>\\samples\\nope"}
 HTTP 400
 
 $ curl -s -w "`nHTTP %{http_code}`n" -X POST -H "content-type: application/json" -d @big.json http://localhost:8080/ingest
