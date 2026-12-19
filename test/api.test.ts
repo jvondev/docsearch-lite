@@ -104,6 +104,26 @@ test('DocSearch Lite API end to end', async (t) => {
     assert.equal(response.status, 400);
   });
 
+  await t.test('ingest rejects malformed JSON with 400', async () => {
+    const response = await fetch(`${context.base}/ingest`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{bad',
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.ok(body.error);
+  });
+
+  await t.test('document lookup rejects malformed percent-encoding with 400', async () => {
+    const response = await fetch(`${context.base}/documents/%E0%A4%A`);
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.ok(body.error);
+  });
+
   await t.test('ingest refuses a path outside the ingest root', async () => {
     const response = await fetch(`${context.base}/ingest`, {
       method: 'POST',
