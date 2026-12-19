@@ -83,6 +83,8 @@ export function chunkText(
     const previous = chunks[chunks.length - 1];
     if (previous) {
       while (start < previous.end && /\s/.test(text[start])) start += 1;
+      // Skipping whitespace must not remove the overlap: keep one shared character.
+      if (start >= previous.end) start = previous.end - 1;
     }
 
     let end: number;

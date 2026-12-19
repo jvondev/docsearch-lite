@@ -68,6 +68,19 @@ test('no character is lost, even when the text has no place to break', () => {
   assert.equal(covered.size, text.length, 'every character must appear in at least one chunk');
 });
 
+test('a whitespace run at a chunk edge does not drop the overlap', () => {
+  const text = 'word '.repeat(50) + ' '.repeat(200) + 'tail';
+  const chunks = chunkText('doc-8', 'doc-8.txt', text, { size: 100, overlap: 20 });
+
+  assert.ok(chunks.length > 1);
+  for (let i = 1; i < chunks.length; i += 1) {
+    assert.ok(
+      chunks[i].start < chunks[i - 1].end,
+      `chunk ${i} starts at ${chunks[i].start}, previous ended at ${chunks[i - 1].end}: overlap was lost`
+    );
+  }
+});
+
 test('an overlap of zero still leaves neighbours overlapping', () => {
   const text = 'One sentence here. Another sentence there. A third one follows. '.repeat(12);
   const chunks = chunkText('doc-7', 'doc-7.txt', text, { size: 100, overlap: 0 });
