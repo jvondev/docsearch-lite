@@ -74,6 +74,27 @@ test('DocSearch Lite API end to end', async (t) => {
     assert.ok(hit.end > hit.start);
   });
 
+  await t.test('search works for English and Indonesian queries', async () => {
+    const english = await fetch(`${context.base}/search?q=${encodeURIComponent('INVOICE!')}&k=5`);
+    const englishBody = await english.json();
+    assert.equal(english.status, 200);
+    assert.equal(englishBody.results[0].docId, 'alpha', 'English query with punctuation must find alpha');
+
+    const indonesian = await fetch(
+      `${context.base}/search?q=${encodeURIComponent('penjualan naik')}&k=5`
+    );
+    const indonesianBody = await indonesian.json();
+    assert.equal(indonesian.status, 200);
+    assert.equal(indonesianBody.results[0].docId, 'beta', 'Indonesian query must find beta');
+
+    const both = await fetch(
+      `${context.base}/search?q=${encodeURIComponent('invoice penjualan')}&k=5`
+    );
+    const bothBody = await both.json();
+    const ids = bothBody.results.map((hit: { docId: string }) => hit.docId).sort();
+    assert.deepEqual(ids, ['alpha', 'beta'], 'a query mixing both languages must return both documents');
+  });
+
   await t.test('search rejects an empty query', async () => {
     const response = await fetch(`${context.base}/search?q=`);
     const body = await response.json();

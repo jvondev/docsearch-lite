@@ -31,7 +31,7 @@ Bash: `PORT=9090 npm start`. Windows PowerShell: `$env:PORT=9090; npm start`.
 npm test
 ```
 
-30 tests, no database, no fixtures on disk beyond a temporary folder that each test removes. The
+33 tests, no database, no fixtures on disk beyond a temporary folder that each test removes. The
 unreadable-file branch is covered by injecting a failing reader instead of a permission fixture,
 because a permission bit behaves differently on Windows and Linux.
 

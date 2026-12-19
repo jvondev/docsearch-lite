@@ -65,6 +65,31 @@ test('hits carry the chunk offsets and a usable snippet', () => {
   assert.equal(hit.fileName, chunk.fileName);
 });
 
+test('tokenize handles Indonesian reduplication and mixed case punctuation', () => {
+  assert.deepEqual(tokenize('Kata-kata, INV-2026!'), ['kata', 'kata', 'inv', '2026']);
+});
+
+test('ranks Indonesian, English and mixed-language queries against the right chunks', () => {
+  const bilingual = new Bm25Index([
+    makeChunk('b1', 'sop-id', 'Setiap pesanan diperiksa sebelum masuk kontainer.'),
+    makeChunk('b2', 'policy-en', 'A late payment receives a final dunning notice.'),
+    makeChunk(
+      'b3',
+      'rapat-mixed',
+      'Eskalasi dikirim jika vendor belum membalas. Next step: review the draft spec on Monday.'
+    ),
+  ]);
+
+  assert.equal(bilingual.search('KONTAINER!', 3)[0].docId, 'sop-id', 'Indonesian query');
+  assert.equal(bilingual.search('dunning', 3)[0].docId, 'policy-en', 'English query');
+  assert.equal(bilingual.search('eskalasi', 3)[0].docId, 'rapat-mixed', 'mixed doc via Indonesian');
+  assert.equal(bilingual.search('monday', 3)[0].docId, 'rapat-mixed', 'mixed doc via English');
+
+  const mixed = bilingual.search('eskalasi monday', 3);
+  assert.equal(mixed.length, 1, 'only the mixed chunk carries both terms');
+  assert.ok(mixed[0].score > bilingual.search('eskalasi', 3)[0].score, 'both terms must raise the score');
+});
+
 test('a truncated snippet starts and ends on a whole word', () => {
   // The term sits 96 characters in, so the window opens 60 before it, four characters inside a
   // word: the old code returned the fragment "ran" and cut the tail mid-word as well. A
