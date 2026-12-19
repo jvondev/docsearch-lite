@@ -1,26 +1,26 @@
 # AI usage
 
-The brief allows AI tools and asks for an honest account: what was used, real corrections, and
-which parts were mine.
+The brief allows AI tools and asks for an honest account: which tools I used and what for, at
+least one real example where I rejected or corrected AI output, and which parts are mine. No
+other person helped with this task.
 
 ## Tools and what they were used for
 
 | Tool | Used for |
 | --- | --- |
-| OpenCode, a coding agent CLI, running the DeepSeek V4.1 Flash model | Repository scaffold (`server.ts`, `store.ts`, `types.ts`, CI), the test contract in `test/`, the implementation of `src/chunk.ts` and `src/bm25.ts`, first drafts of this file and the README, and a pre-submission review pass that found and fixed the four issues in correction 4 |
-| Nothing else | No other assistant, no generated assets, no copied snippets |
+| OpenCode, a coding agent CLI, running the DeepSeek V4.1 Flash model | Repository scaffold (`server.ts`, `store.ts`, `types.ts`, CI), the test contract in `test/`, the implementation of `src/chunk.ts` and `src/bm25.ts`, drafts of `README.md`, `EVIDENCE.md`, this file, the commit messages and the pull request description, and a pre-submission review pass that found and fixed the issues in correction 4 |
+| Nothing else | No other assistant, no human help, no generated assets, no copied snippets |
 
-It ran locally against the repository. The brief itself was never given to the tool, only my
-written summary of the requirements, which is why the README states assumptions instead of
-treating the brief as read.
+It ran locally against the repository. During the build it worked from my written summary of
+the requirements; during the final review I checked the brief's requirements line by line
+against the code.
 
 ## Corrections, all real
 
-The first three were made while building. The fourth came from a pre-submission audit
-that read the code against its own promises and reproduced each failure before fixing it.
-
-Both of the first two were caught by checking the output against something other than the
-tests, which is the point of those stories. The third was caught by reading a response.
+The first three were made while building. The fourth came from a pre-submission audit that
+read the code against its own promises and reproduced each failure before fixing it. The
+first two were caught by checking output against something other than the tests; the third by
+reading a response.
 
 **1. Green tests, bad output. The chunker cut sentences in half.**
 
@@ -34,7 +34,7 @@ only fall back when a tier has no candidate. I added a test for the case with no
 characters at all, so the fallback is pinned. The lesson I keep: a green suite proves
 invariants, not quality; the output still has to be read.
 
-**2. It solved what I asked, not what the brief asked. The oversized file.**
+**2. Solved what I asked, not what the brief asked. The oversized file.**
 
 The brief asks for clear errors on "unreadable or very large file". My first pass handled the
 1MB request body, but a single document had no limit: a 10MB file would be read into memory and
@@ -42,7 +42,7 @@ indexed, and a permission error surfaced as a bare 500. I found it by reading th
 list line by line against the routes and the store, not by running anything. The fix was a 1MB
 per-document cap that names the file in a 400, plus a test that asserts a refused ingest leaves
 the previous index untouched. That one is a better story than the first, because it is a
-requirement the tool quietly skipped rather than a matter of taste.
+requirement the first pass quietly skipped rather than a matter of taste.
 
 A smaller one earlier in the build: `samples/README.md` sat inside the folder being ingested, so
 a search for `kontainer` returned my own documentation as the second hit. The file moved into
@@ -60,15 +60,15 @@ lands four characters inside a word, which is exactly the failure I had.
 
 **4. Before submitting: promises the edge cases did not keep.**
 
-A review pass tried to break the code rather than confirm it. Four things fell out:
-a whitespace run at a chunk edge let the overlap-skip loop reach `previous.end`, so two
-chunks touched without sharing a character; `.env.example` documented only two of the
+A review pass with the same agent tried to break the code rather than confirm it. Four things
+fell out: a whitespace run at a chunk edge let the overlap-skip loop reach `previous.end`, so
+two chunks touched without sharing a character; `.env.example` documented only two of the
 three variables in the README; relative ingest paths resolved against the process working
 directory instead of `INGEST_ROOT`, so setting the root broke `./samples`; and a malformed
 percent-escape in `/documents/%E0%A4%A` returned 500 instead of 400. Malformed JSON was
 already mapped to 400, but only because the parser message happened to contain the word
 `JSON`, so that parse is wrapped explicitly now too. Each fix has a test, and the whitespace
-overlap test fails on the old code.
+overlap test fails on the old code. I read the diff, ran the suite and kept the fixes.
 
 ## What was mine
 
@@ -78,7 +78,9 @@ overlap test fails on the old code.
 - BM25 with k1 1.5, b 0.75, and the decision to use no stopword list.
 - The scope cut: in-memory index, no persistence, no incremental ingest, CI as the only stretch.
 - The submission shape: one branch, ordered commits, one pull request, a five-line status note.
-- Reading the code against the brief, running the evidence, and rejecting the three outputs above.
+- Reading the code against the brief, running the evidence, and rejecting the four outputs above.
 
-The code started as agent output. What makes it mine is that I can explain every function and
-change it live, which is the next round.
+I did not type the source code by hand; it started as agent output, and the fixes in correction
+4 were proposed by the agent and reviewed by me. The design choices and the verification are
+mine. What makes the code mine is that I can explain every function and change it live, which
+is the next round.
